@@ -1,0 +1,23 @@
+# OpenTelemetry Demo, cut down to the services that take an order.
+default:
+  image: {repository: docker.io/otel/demo}
+components:
+  agent: {enabled: false}
+  chatbot: {enabled: false}
+  mcp: {enabled: false}
+  accounting: {enabled: false}
+  fraud-detection: {enabled: false}
+  telemetry-docs: {enabled: false}
+  opamp-server: {enabled: false}
+  ad: {enabled: false}
+  image-provider: {enabled: false}
+  load-generator: {enabled: false}
+  frontend-proxy: {enabled: false}
+  flagd: {sidecarContainers: []}  # the flag web page is not needed
+  valkey-cart:
+    imageOverride: {repository: docker.io/valkey/valkey, tag: 9.2.1-alpine3.24}
+opentelemetry-collector: {enabled: false}
+jaeger: {enabled: false}
+prometheus: {enabled: false}
+grafana: {enabled: false}
+opensearch: {enabled: false}

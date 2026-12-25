@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: requirements*.txt}
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: pytest -q
+
+  # Installs the shop in a real cluster, breaks it six ways and checks every answer.
+  drills:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13", cache: pip, cache-dependency-path: requirements*.txt}
+      - run: pip install -r requirements-dev.txt
+      - uses: helm/kind-action@v1
+        with: {install_only: true}
+      - run: bash scripts/up.sh
+      - name: Drills
+        run: |
+          (while true; do kubectl -n copilot port-forward svc/copilot 8090:80; sleep 1; done) >/dev/null 2>&1 &
+          APPROVAL_CODE=$(kubectl -n copilot get secret copilot -o jsonpath='{.data.approval-code}' | base64 -d)
+          export APPROVAL_CODE
+          python tests/drill.py
+          ! grep -v '"correct": true' results.jsonl
+      - if: failure()
+        run: kubectl get pods -A; kubectl -n copilot logs deployment/copilot --tail=200
