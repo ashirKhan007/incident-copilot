@@ -22,10 +22,11 @@ failed=0
 # Without a model in the cluster, a small web server stands in for it, behind the same NetworkPolicy.
 if ! kubectl -n copilot get deployment model >/dev/null 2>&1; then
   trap 'kubectl delete -f deploy/model.yaml --wait=false >/dev/null' EXIT
-  sed -e 's/copilot-model:local/incident-copilot:local/' -e 's/memory: 8Gi/memory: 64Mi/g' -e '/readinessProbe/d' \
+  sed -e 's/copilot-model:local/incident-copilot:local/' -e 's/memory: 8Gi/memory: 64Mi/g' -e 's/cpu: "1"/cpu: 10m/' -e '/readinessProbe/d' \
     -e 's/^        ports: \[{containerPort: 8000}\]/        command: [python, -m, http.server, "8000"]/' \
     deploy/model.yaml | kubectl apply -f - >/dev/null
-  kubectl -n copilot rollout status deployment/model --timeout=60s >/dev/null
+  kubectl -n copilot rollout status deployment/model --timeout=60s >/dev/null ||
+    { kubectl -n copilot describe pod -l app=model | tail -15; exit 1; }
   sleep 5  # The server starts, and the policy reaches the node.
 fi
 
