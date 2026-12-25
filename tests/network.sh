@@ -47,7 +47,7 @@ kubectl -n shop exec stranger -- python -c "$TRY" open frontend.shop:8080 || fai
 kubectl -n shop exec stranger -- python -c "$TRY" closed copilot.copilot:80 model.copilot:8000 || failed=1
 kubectl -n shop delete pod stranger --wait=false >/dev/null
 
-echo "The model cannot open a connection to anything:"
+echo "The model cannot open a connection:"
 # Its image has no Python, so a pod with the same label, and so the same policy, tries it.
 kubectl -n copilot run model-probe --labels=app=model --image=incident-copilot:local --image-pull-policy=Never \
   --restart=Never --overrides='{"spec": {"automountServiceAccountToken": false, "securityContext": {"runAsNonRoot": true,
@@ -55,6 +55,21 @@ kubectl -n copilot run model-probe --labels=app=model --image=incident-copilot:l
     "image": "incident-copilot:local", "imagePullPolicy": "Never", "command": ["sleep", "120"], "securityContext":
     {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]}}' >/dev/null
 kubectl -n copilot wait --for=condition=Ready pod/model-probe --timeout=60s >/dev/null
-kubectl -n copilot exec model-probe -- python -c "$TRY" closed 1.1.1.1:443 10.96.0.1:443 10.96.0.10:53 || failed=1
+kubectl -n copilot exec model-probe -- python -c "$TRY" closed 1.1.1.1:443 10.96.0.10:53 frontend.shop:8080 || failed=1
+# Kubernetes always lets a pod reach its own node, and in a one-node cluster the Kubernetes API runs there.
+# The pod has no login, so the API must refuse it.
+echo "and the Kubernetes API refuses it:"
+kubectl -n copilot exec model-probe -- python -c '
+import ssl, sys, urllib.error, urllib.request
+context = ssl._create_unverified_context()  # Only the status code matters here.
+try:
+    urllib.request.urlopen("https://10.96.0.1/api/v1/namespaces/shop/pods", timeout=4, context=context)
+    answer = "LET IN"
+except urllib.error.HTTPError as error:
+    answer = error.code
+except OSError:
+    answer = "closed"
+print("  answer:", answer)
+sys.exit(answer not in (401, 403, "closed"))' || failed=1
 kubectl -n copilot delete pod model-probe --wait=false >/dev/null
 exit $failed

@@ -75,7 +75,7 @@ The quiet lie is the dangerous one. A restart is now accepted only when measured
 
 - **The AI cannot do anything.** It picks one word from a fixed list. Code checks that the fix is possible and that the cited evidence exists. The model has no access to Kubernetes.
 - **No way in from outside.** There is no public address. The approval page needs a login to the cluster and a code. Other pods cannot reach it, and only the copilot can reach the model.
-- **No way out.** The model may not open any connection. The copilot reaches only the shop, Prometheus, kube-triage and the Kubernetes API.
+- **No way out.** The model may not open any connection. One exception comes from Kubernetes itself: a pod can always reach its own node, and in a one-node cluster the Kubernetes API runs there. The model has no login, so the API refuses it. The copilot reaches only the shop, Prometheus, kube-triage and the Kubernetes API.
 - **Few permissions.** It can change ten named services and cannot read Secrets. Databases and Kafka are not on the list.
 - **Passwords and personal data are masked** before anything is sent to a model, the local one too.
 - **Downloads are checked** against fixed hashes.
