@@ -53,16 +53,16 @@ The facts and every answer are in [`bench/`](bench), so the comparison can be re
 AI_BASE_URL=http://localhost:9001/v1 AI_MODEL=qwen3.5-9b FACTS=bench/exam-facts.jsonl python -m bench.compare
 ```
 
-The six known faults, from noticing to a checked fix. The drill script approves at once, so waiting for a person is not counted:
+The six known faults, from noticing to a checked fix. The drill script approves at once, so waiting for a person is not counted. Times are from [this run](https://github.com/ashirKhan007/incident-copilot/actions/runs/51808556337) on GitHub, which repeats on every push:
 
 | Fault | Noticed after | Fix | Fixed and checked after approval |
 |---|---|---|---|
-| New release with a missing image | 41 s | Roll back | 10 s |
-| New release calls payment on the wrong port | 29 s | Roll back | 10 s |
-| New release with too little memory | 91 s | Roll back | 10 s |
+| New release with a missing image | 40 s | Roll back | 10 s |
+| New release calls payment on the wrong port | 40 s | Roll back | 10 s |
+| New release with too little memory | 40 s | Roll back | 10 s |
 | Payment scaled to zero | 10 s | Scale up | 13 s |
-| Memory leak in the email service | 47 s | Restart (buys time) | 10 s |
-| Payment code itself fails | 28 s | None, calls a person | n/a |
+| Memory leak in the email service | 78 s | Restart (buys time) | 10 s |
+| Payment code itself fails | 27 s | None, calls a person | n/a |
 
 ## Can a fake log line fool it?
 
