@@ -24,9 +24,17 @@ STEADY = " and ".join(
     f"(max by (pod, container) (min_over_time({_USE}[{STEP}s] offset {i * STEP}s) {_YOUNGEST}) - "
     f"max by (pod, container) (max_over_time({_USE}[{STEP}s] offset {(i + 1) * STEP}s) {_YOUNGEST}))"
     f" / ({LIMIT}) > {MIN_GROWTH}" for i in range(3))
+# A fast leak fills the memory in seconds and then sits just below the limit until it crashes. It has no steady growth to
+# see, so a jump of a tenth of the limit that stays above four fifths of it counts too. "0 *" means: full now.
+# The start-up must be over before the older of the two readings, so the container has to be older here.
+JUMP = f"""0 * (max by (pod, container) (avg_over_time({_USE}[1m]) {_YOUNGEST}) / ({LIMIT}) > 0.8)
+  and (max by (pod, container) (avg_over_time({_USE}[1m]) {_YOUNGEST})
+    - max by (pod, container) (avg_over_time({_USE}[1m] offset 3m) {_YOUNGEST})) / ({LIMIT}) > 0.1
+  and ({AGE}) > {MIN_AGE_SECONDS + 120}"""
 # Seconds until the limit, for containers that are past half of it, growing steadily, and past start-up.
 QUERY = f"""(({LIMIT}) - ({USED})) / (({SLOPE}) > 0) < {AHEAD_SECONDS}
-  and ({USED}) / ({LIMIT}) > 0.5 and ({AGE}) > {MIN_AGE_SECONDS} and {STEADY}"""
+  and ({USED}) / ({LIMIT}) > 0.5 and ({AGE}) > {MIN_AGE_SECONDS} and {STEADY}
+  or ({JUMP})"""
 
 
 async def _query(http: httpx.AsyncClient, query: str) -> list[dict]:

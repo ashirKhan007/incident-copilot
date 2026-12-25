@@ -47,7 +47,11 @@ Only the exam counts as unseen. After the first look at the new set, the prompt,
 - **What did not count:** 2 of the 10 exam faults turned out to break nothing (checked by hand), so they are left out.
 - **What the exam found:** the missed case was a bug in this project. An address was hidden because its name, `VALKEY_ADDR`, contains "KEY". It is fixed, and the score above is from before the fix.
 
-The facts and every answer are in [`bench/`](bench), so the comparison can be repeated without a cluster.
+The facts and every answer are in [`bench/`](bench), so the comparison can be repeated without a cluster, against any OpenAI-compatible server:
+
+```bash
+AI_BASE_URL=http://localhost:9001/v1 AI_MODEL=qwen3.5-9b FACTS=bench/exam-facts.jsonl python -m bench.compare
+```
 
 The six known faults, from noticing to a checked fix. The drill script approves at once, so waiting for a person is not counted:
 
@@ -94,12 +98,12 @@ The quiet lie is the dangerous one. A restart is now accepted only when measured
 | Three fixes only: rollback, restart, scale up | There is no way to run a free-form command. Kubernetes permissions enforce it, and databases are left out. |
 | The fix is tied to what was approved | If anyone changes the service after the proposal, the approval no longer counts. |
 | The check is a real order | A pod can look healthy while customers cannot buy anything. |
-| Memory forecast without AI | A straight line through recent usage in Prometheus. |
+| Memory forecast without AI | A straight line through recent usage in Prometheus, plus a check for a sudden jump that stays near the limit. |
 
 ## Limits
 
 - A restart after a memory leak only buys time. The leak stays.
-- A sudden failure cannot be predicted. The forecast covers memory only, and it is rough: a fast leak was announced 43 seconds before the crash, a slow one far too early. It has since been made stricter, which means fewer false alarms and later warnings.
+- A sudden failure cannot be predicted. The forecast covers memory only, and it is rough. Slow leaks were announced far too early. Fast ones are announced late: in the last local run the warning came when memory was already near the limit. A leak that crashes the service within a few minutes of its start is not announced at all.
 - The 9B model was measured next to the cluster. Inside it, only the 4B has been run so far: it solved a new fault end to end (noticed after 67 s, fixed 10 s after approval) and fell for the harmless-release trap again.
 - Test orders buy one product. A fault in another product is not seen.
 - With GitOps, a rollback in the cluster is overwritten at the next sync. There the fix must be a commit.
