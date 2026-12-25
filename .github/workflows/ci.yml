@@ -2,8 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
-  pull_request:
 
 permissions:
   contents: read
@@ -31,6 +29,7 @@ jobs:
       - uses: helm/kind-action@v1
         with: {install_only: true}
       - run: bash scripts/up.sh
+      - run: bash tests/network.sh
       - name: Drills
         run: |
           (while true; do kubectl -n copilot port-forward svc/copilot 8090:80; sleep 1; done) >/dev/null 2>&1 &

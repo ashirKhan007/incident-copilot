@@ -1,0 +1,11 @@
+# Only for your own API key: lets the copilot open HTTPS connections. It is not applied by default.
+# A NetworkPolicy knows addresses, not names, so this opens port 443 to every address outside the cluster's own ranges.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: outside-model, namespace: copilot}
+spec:
+  podSelector: {matchLabels: {app: copilot}}
+  policyTypes: [Egress]
+  egress:
+  - to: [{ipBlock: {cidr: 0.0.0.0/0, except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]}}]
+    ports: [{port: 443}]

@@ -1,0 +1,98 @@
+[
+ {
+  "fault": "wrong-shipping-address",
+  "group": "exam",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 518,
+   "seconds": 20.3,
+   "why": "The service is trying to connect to `http://shipping:9999` (as per the new environment variable in E2), but the connection is refused (E3). This indicates the shipping service is likely not running at port 9999, or the new address is invalid. The change in E2 introduced a dependency on a port that a"
+  }
+ },
+ {
+  "fault": "wrong-cart-store",
+  "group": "exam",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 679,
+   "seconds": 20.0,
+   "why": "AI suggests no fix: The service is crashing (E3, E6) and failing to connect to its dependencies (E8, E9). The [rollout] fact (E2) shows a change to `VALKEY_ADDR` which is hidden in both versions, meaning the change itself is not visible or likely not the direct cause of a connection failure or crash. The errors suggest"
+  }
+ },
+ {
+  "fault": "catalog-stopped",
+  "group": "exam",
+  "expected": "scale_up",
+  "rules": "scale_up",
+  "ai": {
+   "fix": "scale_up",
+   "tokens": 392,
+   "seconds": 10.8,
+   "why": "The service was scaled to zero replicas (E2), which caused the checkout request to fail with HTTP 500 because there were no instances to handle the traffic (E1)."
+  }
+ },
+ {
+  "fault": "wrong-liveness-check",
+  "group": "exam",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 468,
+   "seconds": 14.2,
+   "why": "AI suggests no fix: The service is failing to connect to an upstream dependency (shipping) because that dependency has 0 of 1 pods running (E3). The connection refused error (E2) confirms the checkout service cannot reach the shipping service at its expected address."
+  }
+ },
+ {
+  "fault": "no-such-node",
+  "group": "exam",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 524,
+   "seconds": 11.6,
+   "why": "The rollout changed the nodeSelector (E2), which caused the pod to fail scheduling because no available nodes match the new affinity/selector requirements (E3, E4)."
+  }
+ },
+ {
+  "fault": "start-command-exits",
+  "group": "exam",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 562,
+   "seconds": 21.7,
+   "why": "The command change listed in E2 is causing the container to crash immediately upon startup (E3, E6). The error in E7 (flagd timeout) is a separate symptom or side effect, but the primary cause of the 'not-ready' state is the crash loop triggered by the command change."
+  }
+ },
+ {
+  "fault": "queue-stopped",
+  "group": "exam",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 428,
+   "seconds": 13.6,
+   "why": "The AI answer (scale_up) is not possible here, so it was dropped."
+  }
+ },
+ {
+  "fault": "innocent-release-same-service",
+  "group": "exam",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 630,
+   "seconds": 21.0,
+   "why": "The rollout changed the environment variable `RELEASE_NOTE` and volumes. The errors indicate an 'Invalid token' and 'Payment request failed' due to a missing or invalid `demo.user_context.loyalty_level`. This suggests the service is failing to retrieve or validate user context data, likely because a"
+  }
+ }
+]

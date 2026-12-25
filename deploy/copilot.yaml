@@ -64,6 +64,9 @@ spec:
         env:
         - name: APPROVAL_CODE
           valueFrom: {secretKeyRef: {name: copilot, key: approval-code, optional: true}}
+        # Only for a paid model. The key stays in this Secret and is sent nowhere but to AI_BASE_URL.
+        - name: AI_API_KEY
+          valueFrom: {secretKeyRef: {name: copilot, key: ai-api-key, optional: true}}
         readinessProbe: {httpGet: {path: /healthz, port: 8080}}
         livenessProbe: {httpGet: {path: /healthz, port: 8080}, initialDelaySeconds: 10}
         resources: {requests: {cpu: 50m, memory: 96Mi}, limits: {memory: 256Mi}}
@@ -82,3 +85,27 @@ spec:
   ingress:
   - from: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: copilot}}}]
     ports: [{port: http}]
+---
+# The copilot has no way in from other pods, except errors from the shop's collector.
+# People reach the page with "kubectl port-forward", so they need access to the cluster first.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: copilot, namespace: copilot}
+spec:
+  podSelector: {matchLabels: {app: copilot}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from:
+    - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: shop}}
+      podSelector: {matchLabels: {app: otel-collector}}
+    ports: [{port: 8080}]
+  egress:
+  - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}}]
+    ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+  - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: shop}}}]
+    ports: [{port: 8080}, {port: 9090}]
+  - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-triage}}}]
+    ports: [{port: 8080}]
+  - to: [{podSelector: {matchLabels: {app: model}}}]
+    ports: [{port: 8000}]
+  - ports: [{port: 6443}]  # The Kubernetes API.

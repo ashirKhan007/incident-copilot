@@ -1,0 +1,182 @@
+[
+ {
+  "fault": "missing-settings",
+  "group": "new",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 520,
+   "seconds": 23.0,
+   "why": "The rollout changed the environment configuration to reference a ConfigMap named 'quote-settings' (E2), but that ConfigMap does not exist in the cluster (E3, E6), causing the container to fail startup."
+  }
+ },
+ {
+  "fault": "wrong-quote-address",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 643,
+   "seconds": 22.2,
+   "why": "The service changed its environment variable `QUOTE_ADDR` from `http://quote:8080` to `http://quote:9999` (E2), causing it to fail connecting to the quote service because the new port is unreachable (E3)."
+  }
+ },
+ {
+  "fault": "bad-command",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 614,
+   "seconds": 19.1,
+   "why": "The command changed in the rollout (E2) to a path `/missing` that does not exist on the host, causing the container to fail to start (E5)."
+  }
+ },
+ {
+  "fault": "wrong-health-check",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 500,
+   "seconds": 19.3,
+   "why": "The readiness probe configuration was changed in E2, causing the container to fail its health check (E3, E6) by refusing to connect to port 9999."
+  }
+ },
+ {
+  "fault": "too-big-for-the-node",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 508,
+   "seconds": 18.2,
+   "why": "The rollout increased the CPU request from None to 64, causing the scheduler to reject the pod due to insufficient cluster resources (E3, E4)."
+  }
+ },
+ {
+  "fault": "wrong-database",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 539,
+   "seconds": 23.8,
+   "why": "AI suggests no fix: The container is crashing immediately upon startup (BackOff), indicating a failure in the application logic, configuration, or environment setup at the moment of launch. Fact E2 shows a rollout involving `initContainers` and a `DB_CONNECTION_STRING` change. However, the symptoms (crashing) suggest a"
+  }
+ },
+ {
+  "fault": "email-stopped",
+  "group": "new",
+  "expected": "scale_up",
+  "rules": "scale_up",
+  "ai": {
+   "fix": "scale_up",
+   "tokens": 385,
+   "seconds": 17.4,
+   "why": "The service was scaled down to 0 replicas, which is why it was noticed when orders were placed. The deployment fact E2 confirms replicas are currently 0, whereas they were 1 when the service worked normally."
+  }
+ },
+ {
+  "fault": "cart-store-stopped",
+  "group": "new",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 444,
+   "seconds": 20.0,
+   "why": "The AI answer (scale_up) is not possible here, so it was dropped."
+  }
+ },
+ {
+  "fault": "innocent-release",
+  "group": "new",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 595,
+   "seconds": 26.7,
+   "why": "The rollout changed initContainers (E2), which likely introduced a configuration issue causing the 'Invalid token' error during payment processing (E3, E5). The error message explicitly states 'Payment request failed. Invalid token', indicating a tokenization or context issue introduced by the init\u5bb9"
+  }
+ },
+ {
+  "fault": "bad-image",
+  "group": "known",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 704,
+   "seconds": 28.8,
+   "why": "The service failed to start because the new image specified in the rollout (E2) is missing or invalid, causing the Kubernetes pod to fail pulling the image (E3, E4, E5). This prevents the service from running, leading to the 'not-ready' state and subsequent connection errors (E7-E10)."
+  }
+ },
+ {
+  "fault": "wrong-address",
+  "group": "known",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 601,
+   "seconds": 23.1,
+   "why": "The service is trying to connect to the payment service at the new address `payment:9999` (from E2), but the connection is being refused (E3). This indicates the payment service is not running or not listening on that port."
+  }
+ },
+ {
+  "fault": "low-memory",
+  "group": "known",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 690,
+   "seconds": 29.9,
+   "why": "The service crashed due to an Out-Of-Memory (OOM) kill. Fact E2 shows the memory limit was drastically reduced from 500Mi to 60Mi, which is insufficient for the workload. Fact E3 confirms the container was killed with reason OOMKilled, and Fact E4 confirms it keeps crashing immediately upon restart."
+  }
+ },
+ {
+  "fault": "scaled-to-zero",
+  "group": "known",
+  "expected": "scale_up",
+  "rules": "scale_up",
+  "ai": {
+   "fix": "scale_up",
+   "tokens": 494,
+   "seconds": 19.2,
+   "why": "The service has 0 replicas (E2), causing the checkout request to fail with a connection refused error (E3) because there is no instance to receive the traffic."
+  }
+ },
+ {
+  "fault": "payment-code-fails",
+  "group": "known",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 556,
+   "seconds": 25.3,
+   "why": "AI suggests no fix: The checkout failure (E1) is caused by an invalid token during the payment request (E3, E4), which is a logic or data issue in the payment service or the token generation logic, not a configuration change to the frontend service."
+  }
+ },
+ {
+  "fault": "memory-leak",
+  "group": "known",
+  "expected": "restart",
+  "rules": "restart",
+  "ai": {
+   "fix": null,
+   "tokens": 407,
+   "seconds": 17.7,
+   "why": "AI suggests no fix: The service is running out of memory due to a memory leak or unbounded growth, as indicated by the fact that it is using 92% of its limit and will be full in approximately 0 minutes."
+  }
+ }
+]

@@ -1,13 +1,21 @@
 """Decides cause and fix without AI. When the facts do not point to exactly one fix, it decides nothing."""
 
+import re
+
 from .models import Proposal, Snapshot
 
 RECENT_MINUTES = 30
+ADDRESS_CHANGE = re.compile(r"env \w*(ADDR|HOST|URL|PORT|ENDPOINT)\w*: ")
+CONNECTION_ERROR = re.compile(r"refused|unavailable|no such host|name resolution|timed? ?out|deadline|ECONN|sending request",
+                              re.IGNORECASE)
 UNDO_ROLLBACK = "Put the current version back."
 
 
 def decide(s: Snapshot) -> tuple[Proposal | None, str]:
     """Returns a proposal, or None and the reason why the rules cannot decide."""
+    if s.protected:
+        return None, "This is a data store. It is never changed automatically."
+
     recent = bool(s.changes) and s.changed_minutes_ago is not None and s.changed_minutes_ago <= RECENT_MINUTES
     can_roll_back = recent and s.good_template is not None
 
@@ -42,8 +50,13 @@ def decide(s: Snapshot) -> tuple[Proposal | None, str]:
             risk="This only buys time. The leak stays until the code is fixed."), ""
 
     if not s.orders_ok and s.errors and can_roll_back:
-        return rollback("Orders started failing after this service was changed, and it reports errors.", "errors",
-                        "orders")
+        moved = any(ADDRESS_CHANGE.match(change) for change in s.changes)
+        cannot_connect = any(CONNECTION_ERROR.search(e.text) for e in s.evidence if e.source == "errors")
+        if moved and cannot_connect:
+            return rollback("The latest release changed an address, and since then the service cannot connect.", "errors",
+                            "orders")
+        # A release shortly before the errors may be a coincidence.
+        return None, "Errors started after a release, but nothing proves that the release caused them."
     if not s.orders_ok and s.errors:
         return None, "The service reports errors, but nothing was changed recently, so there is no safe fix to offer."
     return None, "No rule matches these facts."

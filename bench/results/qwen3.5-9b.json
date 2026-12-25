@@ -1,0 +1,182 @@
+[
+ {
+  "fault": "missing-settings",
+  "group": "new",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 527,
+   "seconds": 42.7,
+   "why": "The rollout change in E2 introduced a new `envFrom` entry referencing a ConfigMap named `quote-settings`. The subsequent events E3 and E6 confirm that this specific ConfigMap does not exist in the cluster, causing the container to fail startup."
+  }
+ },
+ {
+  "fault": "wrong-quote-address",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 651,
+   "seconds": 44.9,
+   "why": "The rollout changed the `QUOTE_ADDR` environment variable from `http://quote:8080` to `http://quote:9999` (E2). This caused the application to attempt a connection to a port that is not listening, resulting in 'Connection refused' errors (E3)."
+  }
+ },
+ {
+  "fault": "bad-command",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 648,
+   "seconds": 45.9,
+   "why": "The [rollout] fact (E2) states that the **command** was changed. The error log (E5) confirms this by showing the container failing to execute a binary at a path that no longer exists (`exec: '/missing': stat /missing: no such file or directory`). This indicates the new command is incorrect or points"
+  }
+ },
+ {
+  "fault": "wrong-health-check",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 514,
+   "seconds": 38.0,
+   "why": "The readiness probe was recently changed (E2), and immediately after this change, the probe began failing with a 'connection refused' error (E3, E6). This indicates the new configuration or health check logic is incorrect for the current service state."
+  }
+ },
+ {
+  "fault": "too-big-for-the-node",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 513,
+   "seconds": 35.2,
+   "why": "The rollout changed the CPU request from None to 64 (E2), which caused the pod to fail scheduling due to insufficient CPU on the cluster (E3, E4)."
+  }
+ },
+ {
+  "fault": "wrong-database",
+  "group": "new",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 559,
+   "seconds": 46.1,
+   "why": "The [rollout] fact (E2) indicates a recent change where `initContainers` were modified. The error facts (E3, E6) show the container crashing immediately after starting with a back-off loop. In Kubernetes, if an `initContainer` fails or hangs, the main container never starts, or the pod enters a `Cr`"
+  }
+ },
+ {
+  "fault": "email-stopped",
+  "group": "new",
+  "expected": "scale_up",
+  "rules": "scale_up",
+  "ai": {
+   "fix": "scale_up",
+   "tokens": 382,
+   "seconds": 26.2,
+   "why": "The service has 0 replicas, which is the direct cause of the 'scaled-to-zero' state. This is a configuration or autoscaling issue, not a code regression introduced by a recent deployment change."
+  }
+ },
+ {
+  "fault": "cart-store-stopped",
+  "group": "new",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 454,
+   "seconds": 33.8,
+   "why": "The AI answer (scale_up) is not possible here, so it was dropped."
+  }
+ },
+ {
+  "fault": "innocent-release",
+  "group": "new",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 593,
+   "seconds": 38.9,
+   "why": "AI suggests no fix: The error messages in E3 and E5 explicitly state 'Invalid token' and 'Payment request failed'. This indicates a failure in the payment gateway or token validation logic, not in the checkout service's ability to process the request itself. The error originates from the downstream PaymentService (E5)."
+  }
+ },
+ {
+  "fault": "bad-image",
+  "group": "known",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 684,
+   "seconds": 39.8,
+   "why": "The service is failing because the image specified in the rollout (docker.io/otel/demo:0.0.0-missing) does not exist or cannot be pulled, as confirmed by the ErrImagePull and ImagePullBackOff events."
+  }
+ },
+ {
+  "fault": "wrong-address",
+  "group": "known",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 603,
+   "seconds": 37.8,
+   "why": "The rollout changed the payment address from port 8080 to 9999 (E2). The error logs explicitly show a connection refused attempt to port 9999 (E3), indicating the service is trying to reach the wrong endpoint."
+  }
+ },
+ {
+  "fault": "low-memory",
+  "group": "known",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 683,
+   "seconds": 46.6,
+   "why": "The [rollout] fact (E2) shows a memory limit was drastically reduced from 500Mi to 60Mi. The error fact (E3) confirms the container was killed due to OOMKilled (Out Of Memory). The new limit is insufficient for the application to run, causing the crashes seen in E4."
+  }
+ },
+ {
+  "fault": "scaled-to-zero",
+  "group": "known",
+  "expected": "scale_up",
+  "rules": "scale_up",
+  "ai": {
+   "fix": "scale_up",
+   "tokens": 515,
+   "seconds": 35.4,
+   "why": "The service scaled to zero (E2), causing the downstream dependency (payment) to be unavailable. When the frontend (E4) or orders service (E1) attempts to call payment, the connection is refused (E3) because no pods exist to accept the traffic."
+  }
+ },
+ {
+  "fault": "payment-code-fails",
+  "group": "known",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 558,
+   "seconds": 38.3,
+   "why": "AI suggests no fix: The errors indicate a failure in the payment processing logic (invalid token, failed to charge card) originating from the `CheckoutService` and `PaymentService`. These are downstream dependencies or business logic issues, not a deployment change to the `frontend` service itself."
+  }
+ },
+ {
+  "fault": "memory-leak",
+  "group": "known",
+  "expected": "restart",
+  "rules": "restart",
+  "ai": {
+   "fix": null,
+   "tokens": 397,
+   "seconds": 23.0,
+   "why": "AI suggests no fix: The service is experiencing a rapid memory leak or exhaustion, indicated by 92% memory usage with 0 minutes remaining before hitting the limit (E2)."
+  }
+ }
+]

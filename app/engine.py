@@ -7,7 +7,7 @@ import time
 
 import httpx
 
-from . import collect, fixes, forecast, kube, rules, shop, telemetry
+from . import ai, collect, fixes, forecast, kube, rules, shop, telemetry
 from .models import Incident, Snapshot, now
 
 log = logging.getLogger("copilot")
@@ -18,8 +18,6 @@ APPROVAL_MINUTES = float(os.getenv("APPROVAL_MINUTES", "15"))
 CHECK_SECONDS = float(os.getenv("CHECK_SECONDS", "120"))
 QUIET_AFTER_CLOSE = float(os.getenv("QUIET_SECONDS", "60"))
 OPEN = {"waiting_approval", "needs_human", "fixing"}
-# Data stores: this service watches them but never changes them. RBAC enforces the same list.
-HANDS_OFF = set(os.getenv("HANDS_OFF", "kafka,valkey-cart,astronomy-db,prometheus,otel-collector").split(","))
 
 
 class Engine:
@@ -94,7 +92,7 @@ class Engine:
         return found
 
     async def _leaking(self) -> dict[str, float]:
-        """Services whose forecast says "full soon" three times in a row. One reading is too jumpy."""
+        """Services whose forecast says "full soon" twice in a row. One reading is too jumpy."""
         try:
             running_out = await forecast.running_out(self.http)
         except (httpx.HTTPError, KeyError, ValueError) as error:
@@ -102,19 +100,18 @@ class Engine:
             return {}
         by_service = {pod.rsplit("-", 2)[0]: minutes for pod, minutes in running_out.items()}
         self.leaking = {s: self.leaking.get(s, 0) + 1 for s in by_service}
-        return {s: m for s, m in by_service.items() if self.leaking[s] >= 3}
+        return {s: m for s, m in by_service.items() if self.leaking[s] >= 2}
 
     def _by_errors(self, deployments: dict[str, dict]) -> dict[str, tuple[str, float | None]]:
-        """Services that report errors. If some of them changed since orders last worked, only those."""
-        noisy = [s for s in telemetry.recent(60) if s in deployments]
-        changed = [s for s in noisy if s in self.good and kube.compare(
+        """The services where the errors start. If some of them changed since orders last worked, only those."""
+        errors = {s: lines for s, lines in telemetry.origins().items() if s in deployments}
+        changed = [s for s in errors if s in self.good and kube.compare(
             self.good[s].template, kube.clean_template(deployments[s]["spec"]["template"]))[0]]
         if changed:
             return {s: ("orders-failing", None) for s in changed}
         # Without a change there is no fix to offer, so one incident is enough: the service with most errors.
-        errors = telemetry.recent(60)
-        noisy.sort(key=lambda s: len(errors[s]), reverse=True)
-        return {s: ("orders-failing", None) for s in noisy[:1]}
+        most = sorted(errors, key=lambda s: len(errors[s]), reverse=True)[:1]
+        return {s: ("orders-failing", None) for s in most}
 
     def _remember_good(self, deployments: dict[str, dict], calm: bool) -> None:
         """A version counts as good only after it ran without trouble for GOOD_AFTER seconds."""
@@ -147,13 +144,14 @@ class Engine:
         s = await collect.snapshot(self.k, self.http, service, trigger, self.order, self.good.get(service),
                                    (time.time() - self.versions[service][1]) / 60, minutes)
         proposal, why_not = rules.decide(s)
-        if proposal and service in HANDS_OFF:
-            proposal, why_not = None, "This is a data store. It is never changed automatically."
+        tokens = 0
+        if proposal is None and ai.is_enabled() and not s.protected:
+            proposal, why_not, tokens = await ai.decide(s, self.http)
         incident = Incident(id=len(self.incidents) + 1, service=service, trigger=trigger, evidence=s.evidence,
-                            generation=s.generation, proposal=proposal, note=why_not,
+                            generation=s.generation, proposal=proposal, note=why_not, ai_tokens=tokens,
                             state="waiting_approval" if proposal else "needs_human")
         incident.say(f"Opened: {trigger}.")
-        incident.say(f"Rules propose: {proposal.fix}." if proposal else f"No fix proposed: {why_not}")
+        incident.say(f"Proposed by {proposal.decided_by}: {proposal.fix}." if proposal else f"No fix proposed: {why_not}")
         self.incidents.append(incident)
         self.snapshots[incident.id] = s
         log.info("incident %s", incident.model_dump_json())

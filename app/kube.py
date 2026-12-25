@@ -9,7 +9,7 @@ import httpx
 
 ACCOUNT = Path("/var/run/secrets/kubernetes.io/serviceaccount")
 NAMESPACE = os.getenv("SHOP_NAMESPACE", "shop")
-SECRET_NAME = re.compile(r"PASS|SECRET|TOKEN|KEY|CREDENTIAL|CONNECTION", re.IGNORECASE)
+SECRET_NAME = re.compile(r"PASS|SECRET|TOKEN|(?<!VAL)KEY|CREDENTIAL|CONNECTION", re.IGNORECASE)
 NAME_LABEL = "app.kubernetes.io/component"
 
 
@@ -91,18 +91,23 @@ def compare(old: dict, new: dict) -> tuple[list[str], bool]:
         a, b = ({e["name"]: e.get("value", "(reference)") for e in x.get("env", [])} for x in (o, c))
         for name in sorted(a.keys() | b.keys()):
             if a.get(name) != b.get(name):
-                shown = ("hidden", "hidden") if SECRET_NAME.search(name) else (a.get(name), b.get(name))
-                changes.append(f"env {name}: {shown[0]} -> {shown[1]}")
+                shown = "changed (secret, not shown)" if SECRET_NAME.search(name) else f"{a.get(name)} -> {b.get(name)}"
+                changes.append(f"env {name}: {shown}")
         if o.get("envFrom") != c.get("envFrom"):
             changes.append(f"envFrom: {o.get('envFrom')} -> {c.get('envFrom')}")
         x, y = ((z.get("resources", {}).get("limits") or {}).get("memory") for z in (o, c))
         if x != y:
             changes.append(f"memory limit: {x} -> {y}")
             lowered |= _quantity(y) < _quantity(x)
+        for kind in ("requests", "limits"):
+            x, y = (z.get("resources", {}).get(kind) or {} for z in (o, c))
+            changes += [f"{key} {kind.removesuffix('s')}: {x.get(key)} -> {y.get(key)}" for key in sorted(x.keys() | y.keys())
+                        if x.get(key) != y.get(key) and (kind, key) != ("limits", "memory")]
         rest = [k for k in sorted(o.keys() | c.keys()) if k not in ("image", "env", "envFrom", "resources")
                 and o.get(k) != c.get(k)]
         changes += [f"{k} changed" for k in rest]
     changes += [f"container {name} removed" for name in before]
     outside = [k for k in sorted(old["spec"].keys() | new["spec"].keys())
                if k != "containers" and old["spec"].get(k) != new["spec"].get(k)]
-    return changes + [f"{k} changed" for k in outside], lowered
+    names = {"initContainers": "start-up helper containers"}
+    return changes + [f"{names.get(k, k)} changed" for k in outside], lowered

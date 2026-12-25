@@ -26,7 +26,7 @@ async def lifespan(app: FastAPI):
         watcher.cancel()
 
 
-app = FastAPI(title="incident-copilot", lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
 
 @app.get("/healthz")
@@ -51,6 +51,15 @@ async def status(request: Request) -> dict:
     e = request.app.state.engine
     return {"orders_ok": e.order[0], "order": e.order[1], "good_versions_known": len(e.good),
             "ai_tokens": sum(i.ai_tokens for i in e.incidents)}
+
+
+@app.get("/incidents/{incident_id}/facts")
+async def facts(request: Request, incident_id: int) -> dict:
+    """What the decision was based on. The pod template stays out because it may hold settings nobody should see."""
+    snapshot = request.app.state.engine.snapshots.get(incident_id)
+    if snapshot is None:
+        raise HTTPException(404)
+    return snapshot.model_dump(exclude={"good_template"}) | {"can_roll_back": snapshot.good_template is not None}
 
 
 def _check_code(code: str) -> None:
@@ -92,7 +101,7 @@ def _card(i: Incident) -> str:
     body = f"<p>{escape(i.note)}</p>" if i.note else ""
     if p := i.proposal:
         body += (f"<dl><dt>Cause</dt><dd>{escape(p.cause)} (from {', '.join(p.evidence)})</dd>"
-                 f"<dt>Proposed fix</dt><dd>{p.fix.replace('_', ' ')} {escape(i.service)}</dd>"
+                 f"<dt>Proposed fix (by {p.decided_by})</dt><dd>{p.fix.replace('_', ' ')} {escape(i.service)}</dd>"
                  f"<dt>Risk</dt><dd>{escape(p.risk)}</dd><dt>Way back</dt><dd>{escape(p.undo)}</dd></dl>")
     if i.state == "waiting_approval":
         body += (f"<form method='post'><label>Approval code <input name='code' type='password' required></label> "

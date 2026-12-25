@@ -6,3 +6,6 @@ deploy
 .venv
 shop
 .kube-triage
+.model
+bench
+model

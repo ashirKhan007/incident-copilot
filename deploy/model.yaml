@@ -1,0 +1,40 @@
+apiVersion: v1
+kind: Service
+metadata: {name: model, namespace: copilot}
+spec:
+  selector: {app: model}
+  ports: [{port: 8000}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: model, namespace: copilot}
+spec:
+  strategy: {type: Recreate}  # Two copies would need twice the memory.
+  selector: {matchLabels: {app: model}}
+  template:
+    metadata: {labels: {app: model}}
+    spec:
+      automountServiceAccountToken: false  # The model cannot talk to Kubernetes.
+      securityContext: {runAsNonRoot: true, runAsUser: 10001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+      - name: model
+        image: copilot-model:local
+        ports: [{containerPort: 8000}]
+        readinessProbe: {httpGet: {path: /health, port: 8000}, periodSeconds: 5}
+        resources: {requests: {cpu: "1", memory: 8Gi}, limits: {memory: 8Gi}}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities: {drop: [ALL]}
+---
+# Only the copilot may ask the model, and the model may not open any connection.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: model, namespace: copilot}
+spec:
+  podSelector: {matchLabels: {app: model}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+  - from: [{podSelector: {matchLabels: {app: copilot}}}]
+    ports: [{port: 8000}]
+  egress: []

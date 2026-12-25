@@ -28,6 +28,7 @@ class Snapshot(BaseModel):
     replicas: int
     generation: int
     good_replicas: int = 1
+    protected: bool = Field(default=False, description="A data store, which is never changed")
     # Pod template to go back to. None when the running version is not newer than the last good one.
     good_template: dict | None = None
     changed_minutes_ago: float | None = None

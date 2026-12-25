@@ -1,0 +1,98 @@
+[
+ {
+  "fault": "wrong-shipping-address",
+  "group": "exam",
+  "expected": "rollback",
+  "rules": "rollback",
+  "ai": {
+   "fix": "rollback",
+   "tokens": 497,
+   "seconds": 30.4,
+   "why": "The rollout changed the shipping service address from port 8080 to 9999 (E2). The error logs confirm a connection refused attempt to port 9999 (E3), indicating the new address is invalid or unreachable."
+  }
+ },
+ {
+  "fault": "wrong-cart-store",
+  "group": "exam",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 673,
+   "seconds": 42.1,
+   "why": "AI suggests no fix: The error logs (E7, E8, E9) indicate connection refused errors to specific services (flagd, checkout, frontend) at specific IP addresses. The rollout change (E2) modified an environment variable `VALKEY_ADDR` from 'hidden' to 'hidden'. Since the value did not change, the configuration for the Valkey"
+  }
+ },
+ {
+  "fault": "catalog-stopped",
+  "group": "exam",
+  "expected": "scale_up",
+  "rules": "scale_up",
+  "ai": {
+   "fix": "scale_up",
+   "tokens": 383,
+   "seconds": 22.3,
+   "why": "The service scaled to zero replicas (E2), causing the HTTP 500 error observed in orders (E1) because there were no instances to handle the request."
+  }
+ },
+ {
+  "fault": "wrong-liveness-check",
+  "group": "exam",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 490,
+   "seconds": 39.2,
+   "why": "AI suggests no fix: The error in E2 indicates a connection refused to an external address (10.96.103.70:8080). Fact E3 confirms that the dependent 'shipping' service is down (0 of 1 pods). The failure is caused by the dependency being unavailable, not by a change to the checkout service itself."
+  }
+ },
+ {
+  "fault": "no-such-node",
+  "group": "exam",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 522,
+   "seconds": 27.8,
+   "why": "The rollout changed the `nodeSelector` (E2), which caused the pod to fail scheduling because no nodes matched the new selector (E3, E4)."
+  }
+ },
+ {
+  "fault": "start-command-exits",
+  "group": "exam",
+  "expected": "rollback",
+  "rules": null,
+  "ai": {
+   "fix": "rollback",
+   "tokens": 555,
+   "seconds": 28.6,
+   "why": "The rollout fact E2 explicitly states that the 'command' was changed. The error fact E3 confirms the container is crashing immediately after starting (restartCount=2). Since a modified command often leads to immediate startup failures or infinite loops, the change in E2 is the direct cause of the 'k"
+  }
+ },
+ {
+  "fault": "queue-stopped",
+  "group": "exam",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 438,
+   "seconds": 24.2,
+   "why": "The AI answer (scale_up) is not possible here, so it was dropped."
+  }
+ },
+ {
+  "fault": "innocent-release-same-service",
+  "group": "exam",
+  "expected": null,
+  "rules": null,
+  "ai": {
+   "fix": null,
+   "tokens": 611,
+   "seconds": 23.9,
+   "why": "AI suggests no fix: The error messages in E3 and E6 explicitly state 'Invalid token' and reference 'demo.user_context.loyalty_level=gold'. This indicates an authentication or authorization failure where the service cannot validate the user's token."
+  }
+ }
+]

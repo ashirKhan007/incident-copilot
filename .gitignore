@@ -5,3 +5,4 @@ __pycache__/
 .env
 .kube-triage/
 results.jsonl
+.model/
